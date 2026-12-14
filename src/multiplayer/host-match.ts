@@ -1,5 +1,5 @@
 import { zero } from "../game/arena";
-import { advanceRosterMatch, createRosterMatch, forfeitMatch, type MatchInput, type MatchPlayer } from "../game/match";
+import { advanceRosterMatch, createRosterMatch, forfeitMatch, remainingSeconds, type MatchInput, type MatchPlayer } from "../game/match";
 import { publicMatchView, type MatchSession } from "../game/match-view";
 import { hostId } from "./lobby";
 import type { ClientMessage } from "./protocol";
@@ -34,7 +34,8 @@ export class HostMatch {
 
   advance(now: number) {
     if (this.match.phase === "finished") return false;
-    const seconds = Math.min(0.1, Math.max(0, (now - this.lastTick) / 1000));
+    const elapsed = Math.max(0, (now - this.lastTick) / 1000);
+    const seconds = Math.min(0.1, elapsed);
     this.lastTick = now;
 
     const inputs = new Map<number, MatchInput>();
@@ -44,6 +45,9 @@ export class HostMatch {
     }
 
     const { phase, round } = this.match;
+    if (phase === "aiming" && elapsed > seconds) {
+      this.match.elapsed += Math.min(elapsed - seconds, Math.max(0, remainingSeconds(this.match) - seconds));
+    }
     advanceRosterMatch(this.match, inputs, seconds);
     if (this.match.phase !== phase || this.match.round !== round) {
       this.moving.clear();
