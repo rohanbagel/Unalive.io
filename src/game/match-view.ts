@@ -10,7 +10,7 @@ export type MatchView = {
 };
 
 export type MatchSession = {
-  playerId: number;
+  playerId: number | null;
   online: boolean;
   view: () => MatchView;
   step: (input: MatchInput, seconds: number, now: number) => void;

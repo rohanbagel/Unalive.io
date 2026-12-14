@@ -22,7 +22,7 @@ export class GuestMatch {
 
   readonly session: MatchSession;
 
-  constructor(readonly playerId: number, first: Frame, receivedAt: number, private clock: RoomClock, private send: (message: ClientMessage, expendable?: boolean) => boolean) {
+  constructor(readonly playerId: number | null, first: Frame, receivedAt: number, private clock: RoomClock, private send: (message: ClientMessage, expendable?: boolean) => boolean) {
     this.server = first;
     this.drawn = first.view;
     this.heardAt = receivedAt;

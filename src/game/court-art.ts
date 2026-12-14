@@ -37,7 +37,7 @@ function drawMarkings(context: CanvasRenderingContext2D) {
   context.stroke();
 }
 
-export function drawCourt(context: CanvasRenderingContext2D, match: MatchView, playerId: number, aim: number | null) {
+export function drawCourt(context: CanvasRenderingContext2D, match: MatchView, playerId: number | null, aim: number | null) {
   context.fillStyle = colors.green;
   context.fillRect(0, 0, court.width, court.height);
   drawMarkings(context);
