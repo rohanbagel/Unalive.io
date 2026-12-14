@@ -1,0 +1,47 @@
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
+
+export const test = base.extend<{ roomPage: (mobile?: boolean) => Promise<Page> }>({
+  roomPage: async ({ browser, baseURL }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async mobile => {
+      const context = await browser.newContext({
+        baseURL,
+        ...(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
+      });
+      contexts.push(context);
+      return await context.newPage();
+    });
+    await Promise.all(contexts.map(context => context.close()));
+  },
+});
+
+export async function createRoom(page: Page, { group = false, name = "Rook" } = {}) {
+  await page.goto("/");
+  await page.getByRole("textbox", { name: /Name/ }).fill(name);
+  await page.getByRole("button", { name: "Create room", exact: true }).click();
+  await page.getByRole("radio", { name: group ? /Group/ : /1v1/ }).check();
+  await page.getByRole("button", { name: "Create room", exact: true }).click();
+  const code = page.locator(".invite-code output");
+  await expect(code).toHaveText(/^[A-Z2-9]{8}$/);
+  return (await code.textContent())!;
+}
+
+export async function joinRoom(page: Page, code: string, name: string, invite = true) {
+  await page.goto(invite ? `/?room=${code}` : "/");
+  const join = page.getByRole("button", { name: "Join room", exact: true });
+  if (!invite) {
+    await join.click();
+    await page.getByRole("textbox", { name: /Room code or invite link/ }).fill(code);
+  }
+  await expect(page.getByRole("textbox", { name: /Room code or invite link/ })).toHaveValue(code);
+  await page.getByRole("textbox", { name: /Name/ }).fill(name);
+  await join.click();
+}
+
+export async function startDuel(host: Page, guest: Page) {
+  const code = await createRoom(host);
+  await joinRoom(guest, code, "Mica");
+  await guest.getByRole("button", { name: "Ready", exact: true }).click();
+  await host.getByRole("button", { name: "Start match" }).click();
+  await expect(guest.getByRole("heading", { name: "Round 1" })).toBeVisible();
+}
