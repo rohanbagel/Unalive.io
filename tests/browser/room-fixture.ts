@@ -15,11 +15,12 @@ export const test = base.extend<{ roomPage: (mobile?: boolean) => Promise<Page> 
   },
 });
 
-export async function createRoom(page: Page, { group = false, name = "Rook" } = {}) {
+export async function createRoom(page: Page, { group = false, name = "Rook", spectators = false } = {}) {
   await page.goto("/");
   await page.getByRole("textbox", { name: /Name/ }).fill(name);
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await page.getByRole("radio", { name: group ? /Group/ : /1v1/ }).check();
+  if (spectators) await page.getByRole("checkbox", { name: "Allow spectators during a match" }).check();
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   const code = page.locator(".invite-code output");
   await expect(code).toHaveText(/^[A-Z2-9]{8}$/);
@@ -43,5 +44,5 @@ export async function startDuel(host: Page, guest: Page) {
   await joinRoom(guest, code, "Mica");
   await guest.getByRole("button", { name: "Ready", exact: true }).click();
   await host.getByRole("button", { name: "Start match" }).click();
-  await expect(guest.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await Promise.all([host, guest].map(page => expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible()));
 }
