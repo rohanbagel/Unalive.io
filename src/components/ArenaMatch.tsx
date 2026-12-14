@@ -5,6 +5,7 @@ import { angleBetween, court, zero, type Vector } from "../game/arena";
 import { drawCourt } from "../game/court-art";
 import type { BotCount } from "../game/match";
 import { practiceSession, type MatchSession, type MatchView } from "../game/match-view";
+import { ConfirmLeave } from "./ConfirmLeave";
 import { Joystick } from "./Joystick";
 
 type Props = { session: MatchSession; onLeave: () => void; onRematch: () => void };
@@ -16,7 +17,7 @@ function axes(held: Set<string>, [up, left, down, right]: string[]): Vector {
   return { x: Number(held.has(right)) - Number(held.has(left)), y: Number(held.has(down)) - Number(held.has(up)) };
 }
 
-function readHud(match: MatchView, playerId: number) {
+function readHud(match: MatchView, playerId: number | null) {
   return {
     phase: match.phase,
     round: match.round,
@@ -166,7 +167,8 @@ export function ArenaMatch({ session, onLeave, onRematch }: Props) {
   const final = hud.phase === "finished" ? match.volley?.outcome : null;
   const winner = final?.kind === "win" ? match.fighters.find(fighter => fighter.id === final.winnerId) : null;
   const resultTitle = winner?.id === session.playerId ? "You won" : winner ? `${winner.name} won` : "Draw";
-  const showSpectating = !hud.localAlive && hud.phase !== "reveal" && (!match.volley || match.volley.outcome.kind === "continue");
+  const observer = session.playerId === null;
+  const showSpectating = observer || (!hud.localAlive && hud.phase !== "reveal" && (!match.volley || match.volley.outcome.kind === "continue"));
   const status = hud.phase === "aiming" ? "Aim now" : hud.phase === "locked" ? "Locked" : hud.phase === "reveal" ? "Volley" : "Round over";
   const canPlay = hud.localAlive && hud.phase === "aiming" && !confirmLeave;
   const courtLabel = hud.phase === "reveal" ? "Arena. All firing lines are visible." : "Arena with visible player positions";
@@ -213,8 +215,8 @@ export function ArenaMatch({ session, onLeave, onRematch }: Props) {
         </section>
       ) : showSpectating || watching ? (
         <section className="result-tray" aria-label="Spectating">
-          <div><h2>{watching ? "Watching" : "You’re out"}</h2><p>{hud.alive} left in the arena.</p></div>
-          {!watching && <button className="button button-primary" type="button" onClick={() => setWatching(true)}>Keep watching</button>}
+          <div><h2>{observer || watching ? "Watching" : "You’re out"}</h2><p>{hud.alive} left in the arena.</p></div>
+          {!observer && !watching && <button className="button button-primary" type="button" onClick={() => setWatching(true)}>Keep watching</button>}
         </section>
       ) : (
         <div className="controls-tray">
@@ -226,25 +228,9 @@ export function ArenaMatch({ session, onLeave, onRematch }: Props) {
         </div>
       )}
 
-      {confirmLeave && <LeaveMatch online={session.online} onCancel={() => { paused.current = false; setConfirmLeave(false); }} onLeave={onLeave} />}
+      {confirmLeave && <ConfirmLeave title={session.online ? "Leave room?" : "Leave practice?"}
+        detail={session.online ? "You’ll leave this room and the current match." : "This ends the current match."}
+        action="Leave match" onCancel={() => { paused.current = false; setConfirmLeave(false); }} onLeave={onLeave} />}
     </main>
-  );
-}
-
-function LeaveMatch({ online, onCancel, onLeave }: { online: boolean; onCancel: () => void; onLeave: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  return (
-    <dialog ref={dialog} className="leave-dialog" aria-labelledby="leave-title" onClose={onCancel}>
-      <h2 id="leave-title">{online ? "Leave room?" : "Leave practice?"}</h2>
-      <p>{online ? "You’ll leave this room and the current match." : "This ends the current match."}</p>
-      <form method="dialog" className="dialog-actions">
-        <button className="button button-secondary" value="cancel">Stay</button>
-        <button className="button button-primary" type="button" onClick={onLeave}>Leave match</button>
-      </form>
-    </dialog>
   );
 }
