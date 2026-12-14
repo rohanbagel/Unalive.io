@@ -1,0 +1,26 @@
+import { defineConfig } from "@playwright/test";
+
+const localApp = "http://127.0.0.1:3062";
+const localSignal = "http://127.0.0.1:9062";
+const testUrl = process.env.UNALIVE_TEST_URL;
+
+export default defineConfig({
+  testDir: "./tests/browser",
+  timeout: 75_000,
+  expect: { timeout: 15_000 },
+  workers: 1,
+  use: {
+    baseURL: testUrl || localApp,
+    channel: process.env.UNALIVE_TEST_BROWSER || undefined,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  webServer: testUrl ? undefined : [
+    { command: "peerjs --host 127.0.0.1 --port 9062 --path /", url: localSignal },
+    {
+      command: "npm run dev -- --hostname 127.0.0.1 --port 3062",
+      url: localApp,
+      env: { NEXT_PUBLIC_PEER_HOST: "127.0.0.1", NEXT_PUBLIC_PEER_PORT: "9062", NEXT_PUBLIC_PEER_SECURE: "false", NEXT_PUBLIC_PEER_PATH: "/" },
+    },
+  ],
+});

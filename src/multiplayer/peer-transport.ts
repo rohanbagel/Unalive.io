@@ -20,6 +20,7 @@ export function signalingOptions(): PeerOptions | undefined {
     host, secure,
     port: Number(process.env.NEXT_PUBLIC_PEER_PORT ?? (secure ? 443 : 80)),
     path: process.env.NEXT_PUBLIC_PEER_PATH || "/",
+    ...(host === "127.0.0.1" ? { config: { iceServers: [] } } : {}),
   };
 }
 
