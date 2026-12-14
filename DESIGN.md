@@ -11,7 +11,7 @@ description: A portrait-first browser arena where everyone fires on the same cou
 
 Take quick entry and readable silhouettes from Agar.io, personality at the scale of a button press or round result from ROUNDS, and the clear setup followed by sudden chaos from Stick Fight. Use original marks, layouts, sound, and artwork. Keep the entrance focused on entering a name and getting into a game.
 
-**Status.** This is the proposed design before implementation. Dimensions, font choices, and motion timings are starting values to test on devices. Visible opponents are the recommended first playtest. The choice of whether to hide their positions during the countdown is still open. Opponents' aim stays private during the countdown in either mode.
+**Status.** Bot practice and private rooms use this system. Opponent positions are visible in the current build. A mode that hides positions during the countdown is still an open playtest decision. Opponents' aim stays private during the countdown in either mode.
 
 ## Colors
 
@@ -43,7 +43,7 @@ Set the countdown at 48–64 px and reserve a fixed-width area so digits never s
 | Screen | Reading order and primary action |
 | --- | --- |
 | Home | Wordmark, one line explaining the game, username, and **Create room**, **Join room**, **Play bots**. Keep the creation action strongest. Choose Group or 1v1 inside room creation. An invitation opens the join flow with its room code filled in and the name field visible. Keep controls help available without requiring a tutorial. |
-| Lobby | Room code and **Copy invite**, then a single roster of names with player dots and plain readiness labels. Show capacity only for the current room. Host sees **Start match** and the reason it is unavailable when applicable. Guests see **Ready** or **Not ready** as the action they can take. Keep **Leave room** separate from the start action. |
+| Lobby | Room code and **Copy invite**, then a single roster of names with player dots and plain readiness labels. Show capacity only for the current room. Host sees **Start match** and the reason it is unavailable when applicable. Guests see **Ready** or **Cancel ready** as the action they can take. Keep **Close room** or **Leave room** separate from the start action. |
 | Match | A narrow HUD above the court carries the round, time, and players left. The arena gets the remaining height before the thumb controls. Keep status and exit controls away from the joystick zones. |
 | Elimination and results | Keep the court visible when it fits. During play, show **You’re out** and offer **Keep watching**. At the end, use **You won**, the winner’s name, or **Draw** in the same heading position. Show **Play again** when a rematch is available. |
 
