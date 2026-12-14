@@ -79,10 +79,11 @@ export class GuestMatch {
     if (local?.alive) {
       if (input.aim !== null) this.angle = input.aim;
       const stopped = (this.sentDirection.x || this.sentDirection.y) && !input.move.x && !input.move.y;
-      if (stopped || now - this.sentMovementAt >= movementIntervalMs) {
-        this.send({ type: "move", matchId, round: view.round, sequence: ++this.inputSequence, direction: input.move }, !stopped);
+      const moving = input.move.x !== 0 || input.move.y !== 0;
+      if (stopped || (moving && now - this.sentMovementAt >= movementIntervalMs)) {
+        const sent = this.send({ type: "move", matchId, round: view.round, sequence: ++this.inputSequence, direction: input.move }, !stopped);
         this.sentMovementAt = now;
-        this.sentDirection = input.move;
+        if (sent) this.sentDirection = input.move;
       }
     }
 
