@@ -93,6 +93,45 @@ h2 { font-size: 1.35rem; }
 }
 .entry-field input::placeholder { color: var(--muted-ink); }
 
+.home-actions, .room-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.room-form, .room-actions { display: grid; gap: 16px; }
+.room-actions p, .room-roster-title span { color: var(--muted-ink); }
+.room-modes label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.room-modes label:has(:checked) { background: var(--paper); }
+.room-modes label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+.room-modes input { accent-color: var(--ink); margin: 0; }
+.room-modes strong, .room-modes small { display: block; }
+.room-modes small { color: var(--muted-ink); }
+.room-error { color: #902e29; }
+.entry-field input[aria-invalid="true"] { border-color: #902e29; }
+
+.invite-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.invite-code { display: grid; gap: 2px; }
+.invite-code span { font-size: .875rem; color: var(--muted-ink); }
+.invite-code output { font-size: clamp(1.1rem, 5vw, 1.4rem); font-weight: 800; letter-spacing: .07em; }
+.invite-feedback { grid-column: 1 / -1; }
+.room-roster-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.room-roster-title span, .room-you { font-size: .875rem; color: var(--muted-ink); }
+.room-menu .roster li { min-height: 44px; }
+.room-menu .roster button { margin-block: -4px; }
+
 .button {
   display: inline-grid;
   align-content: center;
@@ -110,6 +149,7 @@ h2 { font-size: 1.35rem; }
 .button-secondary { background: transparent; border-color: currentColor; }
 .button-quiet { background: transparent; min-height: 44px; padding-inline: 8px; text-decoration: underline; text-underline-offset: 3px; }
 .button:active { translate: 0 1px; }
+.button:disabled { cursor: default; color: var(--paper); background: var(--muted-ink); translate: none; }
 .controls-help { align-self: start; }
 .controls-help summary { min-height: 44px; align-content: center; width: fit-content; padding-right: 12px; cursor: pointer; font-weight: 700; }
 .controls-help p { margin-top: 8px; max-width: 33ch; }
@@ -174,11 +214,12 @@ h2 { font-size: 1.35rem; }
 .match-screen .leave-dialog :focus-visible { outline-color: var(--ink); }
 
 @media (hover: hover) and (pointer: fine) {
-  .menu-screen .button-primary:hover { background: var(--muted-ink); }
+  .menu-screen .button-primary:not(:disabled):hover { background: var(--muted-ink); }
+  .menu-screen .button-secondary:hover { background: var(--paper); }
   .match-screen .button-primary:hover { background: var(--marigold); }
   .match-screen .leave-dialog .button-primary:hover { background: var(--muted-ink); }
   .button-quiet:hover { text-decoration-thickness: 2px; }
-  .bot-options label:hover { background: var(--paper); }
+  .bot-options label:hover, .room-modes label:hover { background: var(--paper); }
 }
 
 @media (max-width: 650px), (any-pointer: coarse) {
