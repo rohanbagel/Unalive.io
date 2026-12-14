@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { colors } from "../game/court-art";
 import { botCounts, botNames, type BotCount } from "../game/match";
-import { maxNameLength, playerName } from "../game/players";
+import { limitPlayerName, maxNameLength, playerName } from "../game/players";
 import type { RoomMode } from "../multiplayer/lobby";
 import { readRoomCode } from "../multiplayer/room-code";
 import type { RoomRequest } from "../multiplayer/room-state";
@@ -36,6 +36,7 @@ export default function Home() {
   const displayName = playerName(name);
 
   useEffect(() => {
+    try { setName(limitPlayerName(sessionStorage.getItem("unalive-name") ?? "")); } catch { /* Storage can be unavailable in private contexts. */ }
     const invite = new URLSearchParams(window.location.search).get("room");
     if (invite === null) return;
     const parsed = readRoomCode(invite);
@@ -44,6 +45,12 @@ export default function Home() {
     hasNavigated.current = true;
     setScene("join");
   }, []);
+
+  function changeName(value: string) {
+    const bounded = limitPlayerName(value);
+    setName(bounded);
+    try { sessionStorage.setItem("unalive-name", bounded); } catch { /* The name is still available for this page. */ }
+  }
 
   useEffect(() => {
     if (hasNavigated.current && scene !== "match" && scene !== "online") title.current?.focus();
@@ -73,6 +80,9 @@ export default function Home() {
         codeInput.current?.focus();
         return;
       }
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", parsed);
+      window.history.replaceState(null, "", url);
       setRoomRequest({ role: "guest", name: displayName, code: parsed });
     }
     goTo("online");
@@ -86,7 +96,7 @@ export default function Home() {
   const nameField = (
     <div className="entry-field">
       <label htmlFor="player-name">Name <span>optional</span></label>
-      <input id="player-name" name="nickname" autoComplete="nickname" maxLength={maxNameLength * 2} spellCheck={false} placeholder="Pick a name…" value={name} onChange={event => setName(event.target.value)} />
+      <input id="player-name" name="nickname" autoComplete="nickname" maxLength={maxNameLength * 2} spellCheck={false} placeholder="Pick a name…" value={name} onChange={event => changeName(event.target.value)} />
     </div>
   );
 
