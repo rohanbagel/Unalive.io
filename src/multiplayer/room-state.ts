@@ -8,13 +8,14 @@ export type RoomState = {
   mode: RoomMode;
   playerId: number | null;
   members: Member[];
+  spectators: number;
   match: { id: number; session: MatchSession } | null;
   waitingForHost: boolean;
   error: string;
 };
 
 export type RoomRequest =
-  | { role: "host"; name: string; mode: RoomMode }
+  | { role: "host"; name: string; mode: RoomMode; allowSpectators: boolean }
   | { role: "guest"; name: string; code: string };
 
 export class RoomStore {
@@ -24,7 +25,7 @@ export class RoomStore {
   constructor(request: RoomRequest) {
     const role = request.role;
     this.state = {
-      role, status: "connecting", members: [], match: null, waitingForHost: false, error: "",
+      role, status: "connecting", members: [], spectators: 0, match: null, waitingForHost: false, error: "",
       code: role === "host" ? "" : request.code,
       mode: role === "host" ? request.mode : "duel",
       playerId: role === "host" ? 0 : null,

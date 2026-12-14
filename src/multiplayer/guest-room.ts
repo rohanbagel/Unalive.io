@@ -12,6 +12,7 @@ const rejectionCopy: Record<Rejection, string> = {
   full: "Room is full. Ask the host if there’s a spot.",
   playing: "A match is in progress. Ask the host when the next lobby opens.",
   version: "This room uses a different game version. Reload and try the invite again.",
+  removed: "The host removed you from this room.",
 };
 
 export class GuestRoom extends RoomStore {
@@ -72,13 +73,13 @@ export class GuestRoom extends RoomStore {
         }
         break;
       case "roster":
-        if (state.status === "lobby") this.update({ members: message.members });
+        if (state.status === "lobby") this.update({ members: message.members, spectators: message.spectators });
         break;
       case "pong":
         if (this.ping?.id === message.id) this.clock.sample(this.ping.sent, now, message.hostTime);
         break;
       case "frame":
-        if (state.playerId !== null) this.receiveFrame(message, state.playerId, now);
+        if (state.status === "lobby") this.receiveFrame(message, state.playerId, now);
         break;
       case "lobby":
         if (message.afterMatch === this.lastMatch) {
@@ -90,14 +91,14 @@ export class GuestRoom extends RoomStore {
         this.fail(rejectionCopy[message.reason]);
         break;
       case "closed":
-        this.disconnected();
+        this.disconnected("The host closed this room. Create a room or use a new invite.");
         break;
     }
   }
 
-  private receiveFrame(frame: Extract<HostMessage, { type: "frame" }>, id: number, now: number) {
+  private receiveFrame(frame: Extract<HostMessage, { type: "frame" }>, id: number | null, now: number) {
     if (frame.matchId > this.lastMatch) {
-      if (!frame.view.fighters.some(fighter => fighter.id === id)) return;
+      if (id !== null && !frame.view.fighters.some(fighter => fighter.id === id)) return;
       this.lastMatch = frame.matchId;
       this.running = new GuestMatch(id, frame, now, this.clock, (message, expendable) => this.link?.send(message, expendable) ?? false);
       this.update({ match: { id: frame.matchId, session: this.running.session }, waitingForHost: false });
@@ -109,14 +110,14 @@ export class GuestRoom extends RoomStore {
   private poll() {
     const now = performance.now();
     if (now - this.lastSeen > silenceMs) { this.disconnected(); return; }
-    if (this.snapshot().playerId !== null) {
+    if (this.snapshot().status === "lobby") {
       this.ping = { id: ++this.nextPing, sent: now };
       this.link?.send({ type: "ping", id: this.ping.id }, true);
     }
   }
 
   setReady(ready: boolean) {
-    if (!this.running && !this.snapshot().waitingForHost) this.link?.send({ type: "ready", ready });
+    if (this.snapshot().playerId !== null && !this.running && !this.snapshot().waitingForHost) this.link?.send({ type: "ready", ready });
   }
 
   returnToLobby() {
@@ -125,13 +126,13 @@ export class GuestRoom extends RoomStore {
     this.update({ match: null, waitingForHost: true });
   }
 
-  private disconnected() {
+  private disconnected(error = "The connection to the host ended. Try the invite again or create a room.") {
     if (this.disposed) return;
     if (this.snapshot().status === "connecting") {
       this.fail("Couldn’t reach the room. Check the code or ask the host for a fresh invite.");
     } else {
       this.dispose();
-      this.update({ status: "closed", error: "The connection to the host ended. Try the invite again or create a room.", match: null });
+      this.update({ status: "closed", error, match: null });
     }
   }
 

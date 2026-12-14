@@ -1,14 +1,15 @@
 import type { DataConnection, Peer } from "peerjs";
 import { HostMatch } from "./host-match";
-import { LobbyRoster, type RoomMode } from "./lobby";
+import { LobbyRoster, maxSpectators } from "./lobby";
 import { bindLink, registerRoom, restoreSignaling, type RoomLink } from "./peer-transport";
 import { decodeClientMessage, protocolVersion, roomChannel, type HostMessage, type Rejection } from "./protocol";
-import { RoomStore } from "./room-state";
+import { RoomStore, type RoomRequest } from "./room-state";
 
 type Guest = {
   link: RoomLink;
-  id: number | null;
+  id: number | null | undefined;
   deadline: number;
+  closeAt?: number;
   lastSeen: number;
   messageCount: number;
   messageWindow: number;
@@ -33,10 +34,12 @@ export class HostRoom extends RoomStore {
   private lastFrame = -Infinity;
   private idleSince = performance.now();
   private disposed = false;
+  private allowSpectators: boolean;
 
-  constructor(name: string, mode: RoomMode) {
-    super({ role: "host", name, mode });
-    this.roster = new LobbyRoster(mode, name);
+  constructor(request: Extract<RoomRequest, { role: "host" }>) {
+    super(request);
+    this.roster = new LobbyRoster(request.mode, request.name);
+    this.allowSpectators = request.mode === "group" && request.allowSpectators;
     void this.register();
   }
 
@@ -66,7 +69,7 @@ export class HostRoom extends RoomStore {
         data: raw => this.receive(guest, raw),
         closed: () => this.disconnect(guest),
       }),
-      id: null, deadline: now + silenceMs, lastSeen: now, messageCount: 0, messageWindow: now,
+      id: undefined, deadline: now + silenceMs, lastSeen: now, messageCount: 0, messageWindow: now,
     };
     this.guests.add(guest);
   }
@@ -74,10 +77,11 @@ export class HostRoom extends RoomStore {
   private reject(guest: Guest, reason: Rejection) {
     guest.link.send({ type: "rejected", reason });
     // Let the rejection reach the guest before closing its channel.
-    guest.deadline = performance.now() + 500;
+    guest.closeAt = performance.now() + 500;
   }
 
   private receive(guest: Guest, raw: unknown) {
+    if (guest.closeAt !== undefined) return;
     const now = performance.now();
     if (now - guest.messageWindow >= 1000) {
       guest.messageWindow = now;
@@ -88,30 +92,36 @@ export class HostRoom extends RoomStore {
     if (!message) return;
     guest.lastSeen = now;
 
-    if (guest.id === null) {
-      if (message.type !== "hello" || guest.deadline - now <= 500) return;
+    if (guest.id === undefined) {
+      if (message.type !== "hello") return;
       if (message.version !== protocolVersion) return this.reject(guest, "version");
-      if (this.running) return this.reject(guest, "playing");
-      const id = this.roster.addGuest(message.name);
-      if (id === null) return this.reject(guest, "full");
+      let id: number | null = null;
+      if (this.running) {
+        if (!this.allowSpectators) return this.reject(guest, "playing");
+        if (this.spectatorCount() >= maxSpectators) return this.reject(guest, "full");
+      } else {
+        id = this.roster.addGuest(message.name);
+        if (id === null) return this.reject(guest, "full");
+      }
       guest.id = id;
       guest.link.send({ type: "welcome", mode: this.roster.mode, playerId: id });
       this.publishRoster();
+      if (id === null && this.running) this.sendFrameTo(guest, now);
       return;
     }
 
     switch (message.type) {
       case "ready":
-        if (!this.running && this.roster.setReady(guest.id, message.ready)) this.publishRoster();
+        if (guest.id !== null && !this.running && this.roster.setReady(guest.id, message.ready)) this.publishRoster();
         break;
       case "ping":
         guest.link.send({ type: "pong", id: message.id, hostTime: now });
         break;
       case "move":
-        this.running?.takeMovement(guest.id, message, now);
+        if (guest.id !== null) this.running?.takeMovement(guest.id, message, now);
         break;
       case "aim":
-        this.running?.takeAim(guest.id, message);
+        if (guest.id !== null) this.running?.takeAim(guest.id, message);
         break;
       case "leave":
         guest.link.close();
@@ -120,37 +130,57 @@ export class HostRoom extends RoomStore {
   }
 
   private disconnect(guest: Guest) {
-    if (!this.guests.delete(guest) || this.disposed || guest.id === null) return;
-    this.roster.remove(guest.id);
-    this.running?.forfeit(guest.id);
-    if (this.running) this.publishFrame(performance.now(), false);
+    if (!this.guests.delete(guest) || this.disposed || guest.id === undefined) return;
+    if (guest.id !== null) {
+      this.roster.remove(guest.id);
+      this.running?.forfeit(guest.id);
+      if (this.running) this.publishFrame(performance.now(), false);
+    }
     this.publishRoster();
   }
 
   private broadcast(message: HostMessage, expendable = false) {
     for (const guest of [...this.guests]) {
-      if (guest.id !== null) guest.link.send(message, expendable);
+      if (guest.id !== undefined) guest.link.send(message, expendable);
     }
   }
 
   private publishRoster() {
     this.idleSince = performance.now();
     const members = this.roster.members();
-    this.update({ members });
-    this.broadcast({ type: "roster", members });
+    const spectators = this.spectatorCount();
+    this.update({ members, spectators });
+    this.broadcast({ type: "roster", members, spectators });
+  }
+
+  private spectatorCount() {
+    return [...this.guests].filter(guest => guest.id === null).length;
+  }
+
+  private frame(now: number): Extract<HostMessage, { type: "frame" }> | undefined {
+    const match = this.running;
+    if (!match) return undefined;
+    return { type: "frame", matchId: match.id, sequence: ++this.frameNumber, sentAt: now, view: match.session.view() };
+  }
+
+  private sendFrameTo(guest: Guest, now: number) {
+    const frame = this.frame(now);
+    if (frame) guest.link.send(frame);
   }
 
   private publishFrame(now: number, expendable: boolean) {
-    const match = this.running;
-    if (!match) return;
+    const frame = this.frame(now);
+    if (!frame) return;
     this.lastFrame = now;
-    this.broadcast({ type: "frame", matchId: match.id, sequence: ++this.frameNumber, sentAt: now, view: match.session.view() }, expendable);
+    this.broadcast(frame, expendable);
   }
 
   private tick() {
     const now = performance.now();
     for (const guest of this.guests) {
-      if (guest.id === null ? now > guest.deadline : now - guest.lastSeen > silenceMs) guest.link.close();
+      const overdue = guest.closeAt !== undefined ? now > guest.closeAt :
+        guest.id === undefined ? now > guest.deadline : now - guest.lastSeen > silenceMs;
+      if (overdue) guest.link.close();
     }
 
     const match = this.running;
@@ -190,6 +220,15 @@ export class HostRoom extends RoomStore {
 
   removeBot(id: number) {
     if (!this.running && this.roster.members().some(member => member.id === id && member.bot) && this.roster.remove(id)) this.publishRoster();
+  }
+
+  removeGuest(id: number) {
+    if (this.running) return;
+    const guest = [...this.guests].find(guest => guest.id === id);
+    if (!guest) return;
+    this.reject(guest, "removed");
+    guest.id = undefined;
+    if (this.roster.remove(id)) this.publishRoster();
   }
 
   private end(status: "closed" | "failed", error: string) {

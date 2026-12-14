@@ -1,7 +1,7 @@
 import { court, type Vector } from "../game/arena";
 import type { MatchView } from "../game/match-view";
 import { maxNameLength, maxPlayers, playerName } from "../game/players";
-import type { Member, RoomMode } from "./lobby";
+import { maxSpectators, type Member, type RoomMode } from "./lobby";
 
 export const protocolVersion = 1;
 export const roomChannel = "unalive-room-v1";
@@ -15,10 +15,10 @@ export type ClientMessage =
   | { type: "ping"; id: number }
   | { type: "leave" };
 
-export type Rejection = "full" | "playing" | "version";
+export type Rejection = "full" | "playing" | "version" | "removed";
 export type HostMessage =
-  | { type: "welcome"; playerId: number; mode: RoomMode }
-  | { type: "roster"; members: Member[] }
+  | { type: "welcome"; playerId: number | null; mode: RoomMode }
+  | { type: "roster"; members: Member[]; spectators: number }
   | { type: "lobby"; afterMatch: number }
   | { type: "frame"; matchId: number; sequence: number; sentAt: number; view: MatchView }
   | { type: "pong"; id: number; hostTime: number }
@@ -124,13 +124,14 @@ function matchView(value: unknown): value is MatchView {
 export function decodeHostMessage(raw: unknown): HostMessage | null {
   const message = packet(raw);
   if (!message) return null;
-  const { type, playerId: id, mode, members, afterMatch, matchId, sequence, sentAt, view, hostTime, reason } = message;
+  const { type, playerId: id, mode, members, afterMatch, matchId, sequence, sentAt, view, hostTime, reason, spectators = 0 } = message;
 
   switch (type) {
     case "welcome":
-      return playerId(id) && id > 0 && (mode === "duel" || mode === "group") ? { type, playerId: id, mode } : null;
+      return ((playerId(id) && id > 0) || (id === null && mode === "group")) && (mode === "duel" || mode === "group")
+        ? { type, playerId: id, mode } : null;
     case "roster":
-      return roster(members) ? { type, members } : null;
+      return roster(members) && integer(spectators, 0, maxSpectators) ? { type, members, spectators } : null;
     case "lobby":
       return integer(afterMatch, 1) ? { type, afterMatch } : null;
     case "frame":
@@ -139,7 +140,7 @@ export function decodeHostMessage(raw: unknown): HostMessage | null {
     case "pong":
       return integer(message.id) && number(hostTime, 0, Number.MAX_SAFE_INTEGER) ? { type, id: message.id, hostTime } : null;
     case "rejected":
-      return reason === "full" || reason === "playing" || reason === "version" ? { type, reason } : null;
+      return reason === "full" || reason === "playing" || reason === "version" || reason === "removed" ? { type, reason } : null;
     case "closed":
       return { type };
     default:

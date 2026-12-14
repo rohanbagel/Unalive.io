@@ -4,6 +4,7 @@ import { maxPlayers, playerName } from "../game/players";
 export type RoomMode = "duel" | "group";
 export type Member = { id: number; name: string; ready: boolean; bot: boolean };
 export const hostId = 0;
+export const maxSpectators = 2;
 
 export function capacity(mode: RoomMode) {
   return mode === "duel" ? 2 : maxPlayers;
