@@ -1,0 +1,45 @@
+import type { MatchSession } from "../game/match-view";
+import type { Member, RoomMode } from "./lobby";
+
+export type RoomState = {
+  role: "host" | "guest";
+  status: "connecting" | "lobby" | "closed" | "failed";
+  code: string;
+  mode: RoomMode;
+  playerId: number | null;
+  members: Member[];
+  match: { id: number; session: MatchSession } | null;
+  waitingForHost: boolean;
+  error: string;
+};
+
+export type RoomRequest =
+  | { role: "host"; name: string; mode: RoomMode }
+  | { role: "guest"; name: string; code: string };
+
+export class RoomStore {
+  private listeners = new Set<() => void>();
+  private state: RoomState;
+
+  constructor(request: RoomRequest) {
+    const role = request.role;
+    this.state = {
+      role, status: "connecting", members: [], match: null, waitingForHost: false, error: "",
+      code: role === "host" ? "" : request.code,
+      mode: role === "host" ? request.mode : "duel",
+      playerId: role === "host" ? 0 : null,
+    };
+  }
+
+  readonly snapshot = () => this.state;
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  protected update(changes: Partial<RoomState>) {
+    this.state = { ...this.state, ...changes };
+    for (const listener of this.listeners) listener();
+  }
+}
