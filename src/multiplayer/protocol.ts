@@ -118,7 +118,8 @@ function matchView(value: unknown): value is MatchView {
     vector(shot.from, 0, court.width, court.height) && vector(shot.to, 0, court.width, court.height)) &&
     Array.isArray(eliminated) && eliminated.length <= fighters.length && eliminated.every(id => playerId(id) && ids.has(id)) &&
     record(outcome) && (outcome.kind === "draw" || (outcome.kind === "continue" && phase !== "finished") ||
-      (outcome.kind === "win" && playerId(outcome.winnerId) && ids.has(outcome.winnerId)));
+      (outcome.kind === "win" && playerId(outcome.winnerId) && ids.has(outcome.winnerId) &&
+        (outcome.reason === undefined || outcome.reason === "forfeit")));
 }
 
 export function decodeHostMessage(raw: unknown): HostMessage | null {

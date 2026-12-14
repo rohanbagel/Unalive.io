@@ -65,7 +65,33 @@ test("a departing player forfeits a duel and a later departure leaves the result
   const host = duel();
   host.forfeit(1);
   assert.equal(host.session.view().phase, "finished");
-  assert.deepEqual(host.session.view().volley?.outcome, { kind: "win", winnerId: 0 });
+  assert.deepEqual(host.session.view().volley?.outcome, { kind: "win", winnerId: 0, reason: "forfeit" });
   host.forfeit(0);
-  assert.deepEqual(host.session.view().volley?.outcome, { kind: "win", winnerId: 0 });
+  assert.deepEqual(host.session.view().volley?.outcome, { kind: "win", winnerId: 0, reason: "forfeit" });
+});
+
+test("a stalled host honors the countdown deadline without warping positions or skipping the reveal window", () => {
+  const host = duel();
+  const start = host.session.view().fighters[0].position;
+  host.session.step({ move: { x: 1, y: 0 }, aim: null }, 0, 0);
+  host.advance(5500);
+  const aiming = host.session.view();
+  assert.ok(aiming.remaining <= 0.51 && aiming.remaining >= 0.49);
+  assert.deepEqual(aiming.fighters[0].position, start);
+  host.advance(6000);
+  assert.equal(host.session.view().phase, "locked");
+  host.advance(8000);
+  assert.equal(host.session.view().phase, "locked");
+});
+
+test("a guest sends no idle movement and publishes one stop after releasing the stick", () => {
+  const host = duel();
+  const first: Extract<HostMessage, { type: "frame" }> = { type: "frame", matchId: 1, sequence: 1, sentAt: 0, view: host.session.view() };
+  const messages: ClientMessage[] = [];
+  const guest = new GuestMatch(1, first, 0, new RoomClock(), message => { messages.push(message); return true; });
+  guest.session.step({ move: zero, aim: null }, 0.02, 20);
+  guest.session.step({ move: { x: 1, y: 0 }, aim: null }, 0.02, 60);
+  guest.session.step({ move: zero, aim: null }, 0.02, 80);
+  guest.session.step({ move: zero, aim: null }, 0.02, 200);
+  assert.deepEqual(messages.map(message => message.type === "move" && message.direction), [{ x: 1, y: 0 }, zero]);
 });

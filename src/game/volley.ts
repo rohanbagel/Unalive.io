@@ -13,7 +13,7 @@ export type Shot = { shooterId: number; from: Vector; to: Vector };
 export type Volley = {
   shots: Shot[];
   eliminated: Set<number>;
-  outcome: { kind: "win"; winnerId: number } | { kind: "draw" } | { kind: "continue" };
+  outcome: { kind: "win"; winnerId: number; reason?: "forfeit" } | { kind: "draw" } | { kind: "continue" };
 };
 
 export function resolveVolley(fighters: readonly Fighter[]): Volley {

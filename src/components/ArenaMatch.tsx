@@ -210,6 +210,7 @@ export function ArenaMatch({ session, onLeave, onRematch }: Props) {
           <div>
             <h2 id="result-title" ref={resultHeading} tabIndex={-1}>{resultTitle}</h2>
             {final.kind === "draw" && <p>Nobody made it.</p>}
+            {final.kind === "win" && final.reason === "forfeit" && <p>The match ended when the last opponent left.</p>}
           </div>
           <button className="button button-primary" type="button" onClick={onRematch}>{session.online ? "Back to lobby" : "Play again"}</button>
         </section>

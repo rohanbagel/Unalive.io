@@ -127,7 +127,7 @@ export function forfeitMatch(match: Match, playerId: number) {
   match.volley = {
     shots: match.volley?.shots ?? [],
     eliminated: new Set([...(match.volley?.eliminated ?? []), playerId]),
-    outcome: survivors.length ? { kind: "win", winnerId: survivors[0].id } : { kind: "draw" },
+    outcome: survivors.length ? { kind: "win", winnerId: survivors[0].id, reason: "forfeit" } : { kind: "draw" },
   };
   match.phase = "finished";
 }
