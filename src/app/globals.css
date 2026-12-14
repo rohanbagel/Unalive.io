@@ -109,6 +109,8 @@ h2 { font-size: 1.35rem; }
 .room-modes label:has(:checked) { background: var(--paper); }
 .room-modes label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
 .room-modes input { accent-color: var(--ink); margin: 0; }
+.room-option { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.room-option input { accent-color: var(--ink); }
 .room-modes strong, .room-modes small { display: block; }
 .room-modes small { color: var(--muted-ink); }
 .room-error { color: #902e29; }
@@ -126,11 +128,14 @@ h2 { font-size: 1.35rem; }
 .invite-code { display: grid; gap: 2px; }
 .invite-code span { font-size: .875rem; color: var(--muted-ink); }
 .invite-code output { font-size: clamp(1.1rem, 5vw, 1.4rem); font-weight: 800; letter-spacing: .07em; }
+.invite-block > button { min-width: 116px; }
 .invite-feedback { grid-column: 1 / -1; }
 .room-roster-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .room-roster-title span, .room-you { font-size: .875rem; color: var(--muted-ink); }
+.room-spectators { margin-top: 8px; color: var(--muted-ink); }
 .room-menu .roster li { min-height: 44px; }
 .room-menu .roster button { margin-block: -4px; }
+.room-member-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 
 .button {
   display: inline-grid;

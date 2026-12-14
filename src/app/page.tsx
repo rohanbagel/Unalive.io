@@ -26,6 +26,7 @@ export default function Home() {
   const [botCount, setBotCount] = useState<BotCount>(3);
   const [matchNumber, setMatchNumber] = useState(0);
   const [mode, setMode] = useState<RoomMode>("duel");
+  const [allowSpectators, setAllowSpectators] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
   const [roomRequest, setRoomRequest] = useState<RoomRequest | null>(null);
@@ -64,7 +65,7 @@ export default function Home() {
   function openRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (scene === "create") {
-      setRoomRequest({ role: "host", name: displayName, mode });
+      setRoomRequest({ role: "host", name: displayName, mode, allowSpectators });
     } else {
       const parsed = readRoomCode(code);
       if (!parsed) {
@@ -144,6 +145,12 @@ export default function Home() {
                   aria-invalid={codeError || undefined} aria-describedby={codeError ? "code-error" : undefined} />
                 {codeError && <p id="code-error" role="alert" className="room-error">Enter the eight-character room code or paste an invite link.</p>}
               </div>
+            )}
+            {scene === "create" && mode === "group" && (
+              <label className="room-option">
+                <input type="checkbox" checked={allowSpectators} onChange={event => setAllowSpectators(event.target.checked)} />
+                <span>Allow spectators during a match</span>
+              </label>
             )}
             <button className="button button-primary" type="submit">{scene === "create" ? "Create room" : "Join room"}</button>
           </form>
