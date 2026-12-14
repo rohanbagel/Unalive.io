@@ -188,9 +188,13 @@ export class HostRoom extends RoomStore {
       if (!this.guests.size && now - this.idleSince > idleRoomMs) this.end("closed", "This room expired. Create a new one to play.");
       return;
     }
-    if (match.session.view().phase === "finished") return;
+    if (match.session.view().phase === "finished") {
+      if (!this.guests.size && now - this.idleSince > idleRoomMs) this.end("closed", "This room expired. Create a new one to play.");
+      return;
+    }
 
     const changed = match.advance(now);
+    if (changed && match.session.view().phase === "finished") this.idleSince = now;
     if (changed || now - this.lastFrame >= frameMs) this.publishFrame(now, !changed);
   }
 
