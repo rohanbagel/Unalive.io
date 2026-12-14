@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { colors } from "../game/court-art";
 import { botCounts, botNames, type BotCount } from "../game/match";
 
-const ArenaMatch = dynamic(() => import("../components/ArenaMatch").then(module => module.ArenaMatch), {
+const PracticeMatch = dynamic(() => import("../components/ArenaMatch").then(module => module.PracticeMatch), {
   ssr: false,
   loading: () => <main id="main" className="opening-arena" role="status">Opening arena…</main>,
 });
@@ -36,7 +36,7 @@ export default function Home() {
   }
 
   if (scene === "match") {
-    return <ArenaMatch key={matchNumber} name={playerName} botCount={botCount} onLeave={() => goTo("practice")} onRematch={() => setMatchNumber(number => number + 1)} />;
+    return <PracticeMatch key={matchNumber} name={playerName} botCount={botCount} onLeave={() => goTo("practice")} onRematch={() => setMatchNumber(number => number + 1)} />;
   }
 
   return (

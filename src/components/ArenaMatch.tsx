@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { angleBetween, court, zero, type Vector } from "../game/arena";
 import { drawCourt } from "../game/court-art";
-import { advanceMatch, createMatch, localPlayerId, roundDuration, type BotCount, type Match } from "../game/match";
+import type { BotCount } from "../game/match";
+import { practiceSession, type MatchSession, type MatchView } from "../game/match-view";
 import { Joystick } from "./Joystick";
 
-type Props = { name: string; botCount: BotCount; onLeave: () => void; onRematch: () => void };
+type Props = { session: MatchSession; onLeave: () => void; onRematch: () => void };
 
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD"];
 const aimKeys = ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"];
@@ -15,17 +16,22 @@ function axes(held: Set<string>, [up, left, down, right]: string[]): Vector {
   return { x: Number(held.has(right)) - Number(held.has(left)), y: Number(held.has(down)) - Number(held.has(up)) };
 }
 
-function readHud(match: Match) {
+function readHud(match: MatchView, playerId: number) {
   return {
     phase: match.phase,
     round: match.round,
-    count: Math.max(1, Math.ceil(roundDuration.aiming - match.elapsed)),
+    count: Math.max(1, Math.ceil(match.remaining)),
     alive: match.fighters.filter(fighter => fighter.alive).length,
-    localAlive: match.fighters[localPlayerId].alive,
+    localAlive: match.fighters.some(fighter => fighter.id === playerId && fighter.alive),
   };
 }
 
-export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
+export function PracticeMatch({ name, botCount, ...actions }: Omit<Props, "session"> & { name: string; botCount: BotCount }) {
+  const [session] = useState(() => practiceSession(name, botCount));
+  return <ArenaMatch session={session} {...actions} />;
+}
+
+export function ArenaMatch({ session, onLeave, onRematch }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -34,8 +40,7 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
   const aim = useRef<number | null>(null);
   const cursor = useRef<Vector | null>(null);
   const paused = useRef(false);
-  const [match] = useState(() => createMatch(name, botCount));
-  const [hud, setHud] = useState(() => readHud(match));
+  const [hud, setHud] = useState(() => readHud(session.view(), session.playerId));
   const [watching, setWatching] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
@@ -61,12 +66,12 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
 
     let previousTime: number | null = null;
     let frame = 0;
-    let displayed = readHud(match);
+    let displayed = readHud(session.view(), session.playerId);
 
     function paint() {
       if (!surface || !context) return;
       context.setTransform(surface.width / court.width, 0, 0, surface.height / court.height, 0, 0);
-      drawCourt(context, match);
+      drawCourt(context, session.view(), session.playerId, session.aim());
     }
 
     function resize() {
@@ -84,7 +89,7 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (paused.current || match.phase !== "aiming" || !match.fighters[localPlayerId].alive || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (paused.current || displayed.phase !== "aiming" || !displayed.localAlive || event.altKey || event.metaKey || event.ctrlKey) return;
       if (!movementKeys.includes(event.code) && !aimKeys.includes(event.code)) return;
       event.preventDefault();
       pressed.current.add(event.code);
@@ -103,33 +108,33 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
     function tick(now: number) {
       const elapsed = previousTime === null ? 0 : Math.min((now - previousTime) / 1000, 0.05);
       previousTime = now;
-      const before = match.phase;
+      const before = displayed.phase;
 
-      if (!document.hidden && !paused.current) {
+      if (!document.hidden && (!paused.current || session.online)) {
         const movement = axes(pressed.current, movementKeys);
         const keyboardAim = axes(pressed.current, aimKeys);
         if (keyboardAim.x || keyboardAim.y) aim.current = Math.atan2(keyboardAim.y, keyboardAim.x);
         if (cursor.current) {
-          const position = match.fighters[localPlayerId].position;
-          if (Math.hypot(cursor.current.x - position.x, cursor.current.y - position.y) > 3) {
+          const position = session.view().fighters.find(fighter => fighter.id === session.playerId)?.position;
+          if (position && Math.hypot(cursor.current.x - position.x, cursor.current.y - position.y) > 3) {
             aim.current = angleBetween(position, cursor.current);
           }
         }
 
-        advanceMatch(match, { move: movement.x || movement.y ? movement : touchMove.current, aim: aim.current }, elapsed);
-        if (before === "aiming" && match.phase !== "aiming") {
+        session.step({ move: movement.x || movement.y ? movement : touchMove.current, aim: aim.current }, elapsed, now);
+        const current = readHud(session.view(), session.playerId);
+        if (before === "aiming" && current.phase !== "aiming") {
           clearInput();
           aim.current = null;
         }
-        const current = readHud(match);
-        if (current.phase !== displayed.phase || current.round !== displayed.round || current.count !== displayed.count) {
+        if (current.phase !== displayed.phase || current.round !== displayed.round || current.count !== displayed.count || current.alive !== displayed.alive || current.localAlive !== displayed.localAlive) {
           displayed = current;
           setHud(current);
         }
         paint();
       }
 
-      if (match.phase !== "finished") frame = requestAnimationFrame(tick);
+      if (displayed.phase !== "finished") frame = requestAnimationFrame(tick);
     }
 
     const observer = new ResizeObserver(resize);
@@ -149,7 +154,7 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
       document.removeEventListener("visibilitychange", onVisibility);
       clearInput();
     };
-  }, [match]);
+  }, [session]);
 
   function aimAtPointer(event: PointerEvent<HTMLCanvasElement>) {
     if (event.pointerType !== "mouse" || hud.phase !== "aiming" || !hud.localAlive) return;
@@ -157,10 +162,11 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
     cursor.current = { x: (event.clientX - rect.x) / rect.width * court.width, y: (event.clientY - rect.y) / rect.height * court.height };
   }
 
+  const match = session.view();
   const final = hud.phase === "finished" ? match.volley?.outcome : null;
-  const winner = final?.kind === "win" ? match.fighters[final.winnerId] : null;
-  const resultTitle = winner?.id === localPlayerId ? "You won" : winner ? `${winner.name} won` : "Draw";
-  const showSpectating = !hud.localAlive && match.volley?.outcome.kind === "continue" && hud.phase !== "reveal";
+  const winner = final?.kind === "win" ? match.fighters.find(fighter => fighter.id === final.winnerId) : null;
+  const resultTitle = winner?.id === session.playerId ? "You won" : winner ? `${winner.name} won` : "Draw";
+  const showSpectating = !hud.localAlive && hud.phase !== "reveal" && (!match.volley || match.volley.outcome.kind === "continue");
   const status = hud.phase === "aiming" ? "Aim now" : hud.phase === "locked" ? "Locked" : hud.phase === "reveal" ? "Volley" : "Round over";
   const canPlay = hud.localAlive && hud.phase === "aiming" && !confirmLeave;
   const courtLabel = hud.phase === "reveal" ? "Arena. All firing lines are visible." : "Arena with visible player positions";
@@ -203,7 +209,7 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
             <h2 id="result-title" ref={resultHeading} tabIndex={-1}>{resultTitle}</h2>
             {final.kind === "draw" && <p>Nobody made it.</p>}
           </div>
-          <button className="button button-primary" type="button" onClick={onRematch}>Play again</button>
+          <button className="button button-primary" type="button" onClick={onRematch}>{session.online ? "Back to lobby" : "Play again"}</button>
         </section>
       ) : showSpectating || watching ? (
         <section className="result-tray" aria-label="Spectating">
@@ -220,12 +226,12 @@ export function ArenaMatch({ name, botCount, onLeave, onRematch }: Props) {
         </div>
       )}
 
-      {confirmLeave && <LeaveMatch onCancel={() => { paused.current = false; setConfirmLeave(false); }} onLeave={onLeave} />}
+      {confirmLeave && <LeaveMatch online={session.online} onCancel={() => { paused.current = false; setConfirmLeave(false); }} onLeave={onLeave} />}
     </main>
   );
 }
 
-function LeaveMatch({ onCancel, onLeave }: { onCancel: () => void; onLeave: () => void }) {
+function LeaveMatch({ online, onCancel, onLeave }: { online: boolean; onCancel: () => void; onLeave: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -233,8 +239,8 @@ function LeaveMatch({ onCancel, onLeave }: { onCancel: () => void; onLeave: () =
 
   return (
     <dialog ref={dialog} className="leave-dialog" aria-labelledby="leave-title" onClose={onCancel}>
-      <h2 id="leave-title">Leave practice?</h2>
-      <p>This ends the current match.</p>
+      <h2 id="leave-title">{online ? "Leave room?" : "Leave practice?"}</h2>
+      <p>{online ? "You’ll leave this room and the current match." : "This ends the current match."}</p>
       <form method="dialog" className="dialog-actions">
         <button className="button button-secondary" value="cancel">Stay</button>
         <button className="button button-primary" type="button" onClick={onLeave}>Leave match</button>

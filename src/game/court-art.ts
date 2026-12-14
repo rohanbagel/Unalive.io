@@ -1,5 +1,5 @@
 import { clamp, court, shotEndpoint, type Vector } from "./arena";
-import { localPlayerId, type Match } from "./match";
+import type { MatchView } from "./match-view";
 
 export const colors = {
   green: "#173D37", ink: "#192822", paper: "#FFF5D6", chalk: "#85A69B", hit: "#FF9F85",
@@ -37,14 +37,14 @@ function drawMarkings(context: CanvasRenderingContext2D) {
   context.stroke();
 }
 
-export function drawCourt(context: CanvasRenderingContext2D, match: Match) {
+export function drawCourt(context: CanvasRenderingContext2D, match: MatchView, playerId: number, aim: number | null) {
   context.fillStyle = colors.green;
   context.fillRect(0, 0, court.width, court.height);
   drawMarkings(context);
 
-  const local = match.fighters[localPlayerId];
-  if ((match.phase === "aiming" || match.phase === "locked") && local.alive && local.aim !== null) {
-    const end = shotEndpoint(local.position, local.aim);
+  const local = match.fighters.find(fighter => fighter.id === playerId);
+  if ((match.phase === "aiming" || match.phase === "locked") && local?.alive && aim !== null) {
+    const end = shotEndpoint(local.position, aim);
     context.setLineDash([10, 8]);
     stroke(context, local.position, end, colors.ink, 7);
     stroke(context, local.position, end, colors.paper, 3);
@@ -61,10 +61,10 @@ export function drawCourt(context: CanvasRenderingContext2D, match: Match) {
   context.textAlign = "center";
   context.textBaseline = "middle";
   for (const fighter of match.fighters) {
-    const isHit = match.volley?.eliminated.has(fighter.id);
+    const isHit = match.volley?.eliminated.includes(fighter.id);
     if (!fighter.alive && !isHit) continue;
     const { x, y } = fighter.position;
-    if (fighter.id === localPlayerId && fighter.alive) {
+    if (fighter.id === playerId && fighter.alive) {
       circle(context, fighter.position, court.radius + 6);
       context.strokeStyle = colors.ink;
       context.lineWidth = 8;
@@ -91,7 +91,7 @@ export function drawCourt(context: CanvasRenderingContext2D, match: Match) {
     context.strokeStyle = colors.green;
     context.lineWidth = 5;
     context.lineJoin = "round";
-    const label = fighter.id === localPlayerId ? "You" : String(fighter.id + 1);
+    const label = fighter.id === playerId ? "You" : String(fighter.id + 1);
     context.strokeText(label, clamp(x, 24, court.width - 24), labelY);
     context.fillText(label, clamp(x, 24, court.width - 24), labelY);
   }
