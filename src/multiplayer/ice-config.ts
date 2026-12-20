@@ -1,32 +1,27 @@
-function isIceServer(value: unknown): value is RTCIceServer {
-  if (typeof value !== "object" || value === null || !("urls" in value)) return false;
+import { readIceServers } from "./ice-servers";
 
-  const urls: unknown = typeof value.urls === "string" ? [value.urls] : value.urls;
-  if (!Array.isArray(urls) || urls.length === 0 || !urls.every(url => typeof url === "string" && /^(stuns?|turns?):\S+$/.test(url))) return false;
-  if ("username" in value && typeof value.username !== "string") return false;
-  if ("credential" in value && typeof value.credential !== "string") return false;
-
-  const requiresCredential = urls.some(url => /^turns?:/.test(url));
-  return !requiresCredential || ("username" in value && Boolean(value.username) && "credential" in value && Boolean(value.credential));
-}
-
-export function readIceServers(value: unknown): RTCIceServer[] | undefined {
-  if (typeof value !== "object" || value === null || !("iceServers" in value)) return undefined;
-  const { iceServers } = value;
-  return Array.isArray(iceServers) && iceServers.length && iceServers.every(isIceServer) ? iceServers : undefined;
-}
+const requestTimeoutMs = 4000;
 
 export async function loadIceServers(signal: AbortSignal): Promise<RTCIceServer[] | undefined> {
-  const endpoint = process.env.NEXT_PUBLIC_ICE_CONFIG_URL;
-  if (!endpoint || signal.aborted) return undefined;
+  if (signal.aborted) return undefined;
+  const externalEndpoint = process.env.NEXT_PUBLIC_ICE_CONFIG_URL;
+  if (!externalEndpoint && process.env.NODE_ENV !== "production") return undefined;
 
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timeout = setTimeout(cancel, requestTimeoutMs);
+  signal.addEventListener("abort", cancel, { once: true });
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetch(externalEndpoint || "/api/ice-config", {
+      ...(externalEndpoint ? {} : { method: "POST", headers: { "X-Unalive-ICE": "1" }, credentials: "same-origin", redirect: "error" }),
       cache: "no-store",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+      signal: controller.signal,
     });
     return response.ok ? readIceServers(await response.json()) : undefined;
   } catch {
     return undefined;
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", cancel);
   }
 }

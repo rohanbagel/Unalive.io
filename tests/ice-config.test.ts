@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readIceServers } from "../src/multiplayer/ice-config";
+import { readIceServers } from "../src/multiplayer/ice-servers";
 
 test("a credential endpoint can supply STUN and short-lived TURN credentials", () => {
   const iceServers = [
