@@ -11,7 +11,7 @@ description: A portrait-first browser arena where everyone fires on the same cou
 
 Take quick entry and readable silhouettes from Agar.io, personality at the scale of a button press or round result from ROUNDS, and the clear setup followed by sudden chaos from Stick Fight. Use original marks, layouts, sound, and artwork. Keep the entrance focused on entering a name and getting into a game.
 
-**Status.** Bot practice and private rooms use this system. Opponent positions are visible in the current build. A mode that hides positions during the countdown is still an open playtest decision. Opponents' aim stays private during the countdown in either mode.
+**Status.** Bot practice and private rooms use this system. Opponent positions are visible by default, with an optional hidden-position mode for playtests. Opponents' aim stays private during the countdown in either mode.
 
 ## Colors
 
@@ -74,7 +74,7 @@ Use straight arena boundaries, 4 px corners on fields and buttons, and at most 8
 
 - Start with a 3:4 portrait court. Its 2 px chalk border marks the playable edge. Keep HUD and touch targets outside the court. Keep the shooting geometry in court coordinates so resize, text zoom, and device-pixel ratio never change a hit.
 - Players are filled circles. Aim for 18–24 CSS px diameter on the normal phone layout, scaled with the court. Keep all active players the same size. Give the local player a paper ring separated from the dot by a dark gap. Pair each color with a stable short identifier that matches the roster, and keep identifiers out of the collision radius. Check all eight dots with grayscale and crowded positions. Eliminated dots show an open ring and cross for the aftermath, then leave the live court.
-- During the countdown, render the local aim as a dashed paper line with a dark edge when needed for contrast. If the mode hides positions, draw only the local dot and its aim during countdown, including in any spectator view allowed by that mode. Apply the visibility rule to all presentation surfaces, including status and assistive announcements. Restore the frozen positions when the reveal is public.
+- During the countdown, render the local aim as a dashed paper line with a dark edge when needed for contrast. In hidden mode, show each player only their own dot and aim through lock. Spectators get an empty court. Show everyone the frozen positions at the volley, and reassign starting spots for survivors at the start of the next round.
 - At reveal, draw all approved firing lines in the same frame with solid strokes. Use a thin paper underlay and the shooter's color where useful. Preserve the visible origin at the player dot. Readability at intersections comes from a consistent line weight and clear hit marks. Show a neutral cross on affected dots so outcomes do not depend on color.
 
 ### Joysticks and desktop input
