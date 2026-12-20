@@ -1,4 +1,5 @@
 import { Peer, SerializationType, type DataConnection, type PeerOptions } from "peerjs";
+import { loadIceServers } from "./ice-config";
 import { maxPacketLength, roomChannel, type ClientMessage, type HostMessage } from "./protocol";
 import { createRoomCode, roomPeerId } from "./room-code";
 
@@ -12,6 +13,13 @@ export class PeerFailure extends Error {
   }
 }
 
+export function connectionErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof PeerFailure && error.reason === "browser-incompatible") {
+    return "This browser can’t open WebRTC data channels. Try another browser or play bots.";
+  }
+  return fallback;
+}
+
 export function signalingOptions(): PeerOptions | undefined {
   const host = process.env.NEXT_PUBLIC_PEER_HOST;
   if (!host) return undefined;
@@ -22,6 +30,17 @@ export function signalingOptions(): PeerOptions | undefined {
     path: process.env.NEXT_PUBLIC_PEER_PATH || "/",
     ...(host === "127.0.0.1" ? { config: { iceServers: [] } } : {}),
   };
+}
+
+async function connectionOptions(signal: AbortSignal): Promise<PeerOptions> {
+  if (typeof window.RTCPeerConnection?.prototype.createDataChannel !== "function") {
+    throw new PeerFailure("browser-incompatible");
+  }
+  const options = signalingOptions() ?? {};
+  const iceServers = await loadIceServers(signal);
+  if (signal.aborted) throw new PeerFailure("canceled");
+  if (!iceServers) return options;
+  return { ...options, config: { ...options.config, iceServers } };
 }
 
 function registered(peer: Peer, signal: AbortSignal) {
@@ -49,10 +68,11 @@ function registered(peer: Peer, signal: AbortSignal) {
 }
 
 export async function registerRoom(signal: AbortSignal, onConnection: (connection: DataConnection) => void) {
+  const options = await connectionOptions(signal);
   for (let attempt = 0; attempt < 4; attempt++) {
     if (signal.aborted) throw new PeerFailure("canceled");
     const code = createRoomCode();
-    const peer = new Peer(roomPeerId(code), signalingOptions());
+    const peer = new Peer(roomPeerId(code), options);
     peer.on("connection", onConnection);
     try {
       await registered(peer, signal);
@@ -65,7 +85,8 @@ export async function registerRoom(signal: AbortSignal, onConnection: (connectio
 }
 
 export async function registerGuest(signal: AbortSignal) {
-  return registered(new Peer(signalingOptions() ?? {}), signal);
+  const options = await connectionOptions(signal);
+  return registered(new Peer(options), signal);
 }
 
 export function connectToRoom(peer: Peer, code: string) {

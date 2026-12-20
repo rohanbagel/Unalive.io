@@ -2,7 +2,7 @@ import type { Peer } from "peerjs";
 import { playerName } from "../game/players";
 import { RoomClock } from "./clock";
 import { GuestMatch } from "./guest-match";
-import { bindLink, connectToRoom, registerGuest, restoreSignaling, type RoomLink } from "./peer-transport";
+import { bindLink, connectToRoom, connectionErrorMessage, registerGuest, restoreSignaling, type RoomLink } from "./peer-transport";
 import { decodeHostMessage, protocolVersion, type HostMessage, type Rejection } from "./protocol";
 import { RoomStore } from "./room-state";
 
@@ -53,8 +53,8 @@ export class GuestRoom extends RoomStore {
         closed: () => this.disconnected(),
       });
       this.heartbeat = setInterval(() => this.poll(), 1000);
-    } catch {
-      if (!this.disposed) this.fail("Couldn’t connect. Check the code and your connection, then try again.");
+    } catch (error) {
+      if (!this.disposed) this.fail(connectionErrorMessage(error, "Couldn’t connect. Check the code and your connection, then try again."));
     }
   }
 

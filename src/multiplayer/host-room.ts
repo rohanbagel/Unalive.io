@@ -1,7 +1,7 @@
 import type { DataConnection, Peer } from "peerjs";
 import { HostMatch } from "./host-match";
 import { LobbyRoster, maxSpectators } from "./lobby";
-import { bindLink, registerRoom, restoreSignaling, type RoomLink } from "./peer-transport";
+import { bindLink, connectionErrorMessage, registerRoom, restoreSignaling, type RoomLink } from "./peer-transport";
 import { decodeClientMessage, protocolVersion, roomChannel, type HostMessage, type Rejection } from "./protocol";
 import { RoomStore, type RoomRequest } from "./room-state";
 
@@ -51,8 +51,8 @@ export class HostRoom extends RoomStore {
       this.stopSignaling = restoreSignaling(peer);
       this.update({ status: "lobby", code, members: this.roster.members() });
       this.timer = setInterval(() => this.tick(), tickMs);
-    } catch {
-      if (!this.disposed) this.end("failed", "Couldn’t create a room. Try again in a moment.");
+    } catch (error) {
+      if (!this.disposed) this.end("failed", connectionErrorMessage(error, "Couldn’t create a room. Try again in a moment."));
     }
   }
 
