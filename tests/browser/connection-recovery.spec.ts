@@ -66,7 +66,10 @@ test("a room can be retried after signaling is unavailable at startup", async ({
 test("a browser without data channels gets a clear error and can still play bots", async ({ roomPage }) => {
   const page = await roomPage();
   await page.addInitScript(() => {
-    Object.defineProperty(window, "RTCPeerConnection", { value: undefined, configurable: true });
+    // PeerJS's WebRTC adapter can restore the constructor from a browser-prefixed alias.
+    for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"]) {
+      Object.defineProperty(window, name, { value: undefined, configurable: true });
+    }
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Create room", exact: true }).click();
