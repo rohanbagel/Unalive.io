@@ -6,6 +6,10 @@ const testUrl = process.env.UNALIVE_TEST_URL;
 const testBrowser = process.env.UNALIVE_TEST_BROWSER;
 const browserName = testBrowser === "firefox" || testBrowser === "webkit" ? testBrowser : "chromium";
 
+if (process.env.UNALIVE_TEST_MANAGED_TURN === "1" && !testUrl) {
+  throw new Error("Set UNALIVE_TEST_URL to the running production build before testing managed TURN.");
+}
+
 export default defineConfig({
   testDir: "./tests/browser",
   timeout: 75_000,
@@ -15,7 +19,7 @@ export default defineConfig({
     baseURL: testUrl || localApp,
     browserName,
     channel: browserName === "chromium" && testBrowser !== "chromium" ? testBrowser || undefined : undefined,
-    trace: process.env.UNALIVE_TEST_TURN_URL ? "off" : "retain-on-failure",
+    trace: process.env.UNALIVE_TEST_TURN_URL || testUrl ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: testUrl ? undefined : [
