@@ -1,12 +1,13 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 export const test = base.extend<{ roomPage: (mobile?: boolean) => Promise<Page> }>({
-  roomPage: async ({ browser, baseURL }, use) => {
+  roomPage: async ({ browser, browserName, baseURL }, use) => {
     const contexts: BrowserContext[] = [];
     await use(async mobile => {
       const context = await browser.newContext({
         baseURL,
-        ...(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
+        viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+        ...(mobile && browserName !== "firefox" ? { isMobile: true, hasTouch: true } : {}),
       });
       contexts.push(context);
       return await context.newPage();
@@ -43,7 +44,9 @@ export async function joinRoom(page: Page, code: string, name: string, invite = 
 export async function startDuel(host: Page, guest: Page) {
   const code = await createRoom(host);
   await joinRoom(guest, code, "Mica");
-  await guest.getByRole("button", { name: "Ready", exact: true }).click();
+  const ready = guest.getByRole("button", { name: "Ready", exact: true });
+  await expect(ready).toBeEnabled();
+  await ready.click();
   await host.getByRole("button", { name: "Start match" }).click();
   await Promise.all([host, guest].map(page => expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible()));
 }

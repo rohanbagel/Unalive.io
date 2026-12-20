@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 const localApp = "http://127.0.0.1:3062";
 const localSignal = "http://127.0.0.1:9062";
 const testUrl = process.env.UNALIVE_TEST_URL;
+const testBrowser = process.env.UNALIVE_TEST_BROWSER;
+const browserName = testBrowser === "firefox" || testBrowser === "webkit" ? testBrowser : "chromium";
 
 export default defineConfig({
   testDir: "./tests/browser",
@@ -11,8 +13,9 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: testUrl || localApp,
-    channel: process.env.UNALIVE_TEST_BROWSER || undefined,
-    trace: "retain-on-failure",
+    browserName,
+    channel: browserName === "chromium" && testBrowser !== "chromium" ? testBrowser || undefined : undefined,
+    trace: process.env.UNALIVE_TEST_TURN_URL ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: testUrl ? undefined : [
@@ -20,7 +23,13 @@ export default defineConfig({
     {
       command: "npm run dev -- --hostname 127.0.0.1 --port 3062",
       url: localApp,
-      env: { NEXT_PUBLIC_PEER_HOST: "127.0.0.1", NEXT_PUBLIC_PEER_PORT: "9062", NEXT_PUBLIC_PEER_SECURE: "false", NEXT_PUBLIC_PEER_PATH: "/" },
+      env: {
+        NEXT_PUBLIC_PEER_HOST: "127.0.0.1",
+        NEXT_PUBLIC_PEER_PORT: "9062",
+        NEXT_PUBLIC_PEER_SECURE: "false",
+        NEXT_PUBLIC_PEER_PATH: "/",
+        NEXT_PUBLIC_ICE_CONFIG_URL: process.env.UNALIVE_TEST_TURN_URL ? "/__fixtures/ice-config" : "",
+      },
     },
   ],
 });
