@@ -15,12 +15,13 @@ export const test = base.extend<{ roomPage: (mobile?: boolean) => Promise<Page> 
   },
 });
 
-export async function createRoom(page: Page, { group = false, name = "Rook", spectators = false } = {}) {
+export async function createRoom(page: Page, { group = false, name = "Rook", spectators = false, hidePositions = false } = {}) {
   await page.goto("/");
   await page.getByRole("textbox", { name: /Name/ }).fill(name);
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await page.getByRole("radio", { name: group ? /Group/ : /1v1/ }).check();
   if (spectators) await page.getByRole("checkbox", { name: "Allow spectators during a match" }).check();
+  if (hidePositions) await page.getByRole("checkbox", { name: "Hide opponent positions until the volley" }).check();
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   const code = page.locator(".invite-code output");
   await expect(code).toHaveText(/^[A-Z2-9]{8}$/);
