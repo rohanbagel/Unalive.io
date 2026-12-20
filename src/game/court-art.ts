@@ -43,7 +43,7 @@ export function drawCourt(context: CanvasRenderingContext2D, match: MatchView, p
   drawMarkings(context);
 
   const local = match.fighters.find(fighter => fighter.id === playerId);
-  if ((match.phase === "aiming" || match.phase === "locked") && local?.alive && aim !== null) {
+  if ((match.phase === "aiming" || match.phase === "locked") && local?.alive && local.position && aim !== null) {
     const end = shotEndpoint(local.position, aim);
     context.setLineDash([10, 8]);
     stroke(context, local.position, end, colors.ink, 7);
@@ -61,6 +61,7 @@ export function drawCourt(context: CanvasRenderingContext2D, match: MatchView, p
   context.textAlign = "center";
   context.textBaseline = "middle";
   for (const fighter of match.fighters) {
+    if (!fighter.position) continue;
     const isHit = match.volley?.eliminated.includes(fighter.id);
     if (!fighter.alive && !isHit) continue;
     const { x, y } = fighter.position;

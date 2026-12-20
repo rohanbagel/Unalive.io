@@ -73,7 +73,10 @@ function RoomScreen({ room, onBack, onRetry }: { room: HostRoom | GuestRoom; onB
           </>
         ) : (
           <>
-            <header><h1 id="room-title" ref={title} tabIndex={-1}>{state.mode === "duel" ? "Private 1v1" : "Private group"}</h1></header>
+            <header>
+              <h1 id="room-title" ref={title} tabIndex={-1}>{state.mode === "duel" ? "Private 1v1" : "Private group"}</h1>
+              {state.hidePositions && <p>Opponent positions stay hidden until the volley.</p>}
+            </header>
             <Invite code={state.code} />
 
             <section className="roster" aria-labelledby="room-roster-title">

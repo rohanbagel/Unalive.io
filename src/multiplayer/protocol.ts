@@ -8,7 +8,7 @@ export const roomChannel = "unalive-room-v1";
 export const maxPacketLength = 12_000;
 
 export type ClientMessage =
-  | { type: "hello"; version: number; name: string }
+  | { type: "hello"; version: number; name: string; supportsHiddenPositions?: true }
   | { type: "ready"; ready: boolean }
   | { type: "move"; matchId: number; round: number; sequence: number; direction: Vector }
   | { type: "aim"; matchId: number; round: number; angle: number | null }
@@ -17,7 +17,7 @@ export type ClientMessage =
 
 export type Rejection = "full" | "playing" | "version" | "removed";
 export type HostMessage =
-  | { type: "welcome"; playerId: number | null; mode: RoomMode }
+  | { type: "welcome"; playerId: number | null; mode: RoomMode; hidePositions?: true }
   | { type: "roster"; members: Member[]; spectators: number }
   | { type: "lobby"; afterMatch: number }
   | { type: "frame"; matchId: number; sequence: number; sentAt: number; view: MatchView }
@@ -64,12 +64,13 @@ function vector(value: unknown, min: number, width: number, height = width): val
 export function decodeClientMessage(raw: unknown): ClientMessage | null {
   const message = packet(raw);
   if (!message) return null;
-  const { type, version, name, ready, matchId, round, sequence, direction, angle: aim, id } = message;
+  const { type, version, name, ready, matchId, round, sequence, direction, angle: aim, id, supportsHiddenPositions } = message;
 
   switch (type) {
     case "hello":
-      return integer(version, 1) && typeof name === "string" && name.length <= maxNameLength * 4
-        ? { type, version, name: playerName(name) } : null;
+      return integer(version, 1) && typeof name === "string" && name.length <= maxNameLength * 4 &&
+        (supportsHiddenPositions === undefined || supportsHiddenPositions === true)
+        ? { type, version, name: playerName(name), ...(supportsHiddenPositions && { supportsHiddenPositions }) } : null;
     case "ready":
       return typeof ready === "boolean" ? { type, ready } : null;
     case "move":
@@ -99,22 +100,27 @@ function roster(value: unknown): value is Member[] {
 
 function matchView(value: unknown): value is MatchView {
   if (!record(value)) return false;
-  const { phase, round, fighters, remaining, volley } = value;
+  const { phase, round, fighters, remaining, volley, positionsHidden } = value;
   if (phase !== "aiming" && phase !== "locked" && phase !== "reveal" && phase !== "aftermath" && phase !== "finished") return false;
   if (!integer(round, 1) || !number(remaining, 0, 10) || !Array.isArray(fighters) || fighters.length < 2 || fighters.length > maxPlayers) return false;
+  if (positionsHidden !== undefined && positionsHidden !== true) return false;
+  if (positionsHidden && (phase === "reveal" || phase === "aftermath")) return false;
 
   const ids = new Set<number>();
+  let positionedFighters = 0;
   for (const fighter of fighters) {
     if (!record(fighter) || !playerId(fighter.id) || ids.has(fighter.id) || typeof fighter.name !== "string" ||
-      fighter.name !== playerName(fighter.name) || typeof fighter.alive !== "boolean" ||
-      !vector(fighter.position, 0, court.width, court.height) || "aim" in fighter) return false;
+      fighter.name !== playerName(fighter.name) || typeof fighter.alive !== "boolean" || "aim" in fighter) return false;
+    if (vector(fighter.position, 0, court.width, court.height)) positionedFighters++;
+    else if (!positionsHidden || fighter.position !== null) return false;
     ids.add(fighter.id);
   }
+  if (positionsHidden && positionedFighters > 1) return false;
 
   if (phase === "aiming" || phase === "locked") return volley === null;
   if (!record(volley)) return false;
   const { shots, eliminated, outcome } = volley;
-  return Array.isArray(shots) && shots.length <= fighters.length && shots.every(shot => record(shot) && playerId(shot.shooterId) && ids.has(shot.shooterId) &&
+  return Array.isArray(shots) && shots.length <= (positionsHidden ? 0 : fighters.length) && shots.every(shot => record(shot) && playerId(shot.shooterId) && ids.has(shot.shooterId) &&
     vector(shot.from, 0, court.width, court.height) && vector(shot.to, 0, court.width, court.height)) &&
     Array.isArray(eliminated) && eliminated.length <= fighters.length && eliminated.every(id => playerId(id) && ids.has(id)) &&
     record(outcome) && (outcome.kind === "draw" || (outcome.kind === "continue" && phase !== "finished") ||
@@ -125,12 +131,13 @@ function matchView(value: unknown): value is MatchView {
 export function decodeHostMessage(raw: unknown): HostMessage | null {
   const message = packet(raw);
   if (!message) return null;
-  const { type, playerId: id, mode, members, afterMatch, matchId, sequence, sentAt, view, hostTime, reason, spectators = 0 } = message;
+  const { type, playerId: id, mode, members, afterMatch, matchId, sequence, sentAt, view, hostTime, reason, spectators = 0, hidePositions } = message;
 
   switch (type) {
     case "welcome":
-      return ((playerId(id) && id > 0) || (id === null && mode === "group")) && (mode === "duel" || mode === "group")
-        ? { type, playerId: id, mode } : null;
+      return ((playerId(id) && id > 0) || (id === null && mode === "group")) && (mode === "duel" || mode === "group") &&
+        (hidePositions === undefined || hidePositions === true)
+        ? { type, playerId: id, mode, ...(hidePositions && { hidePositions }) } : null;
     case "roster":
       return roster(members) && integer(spectators, 0, maxSpectators) ? { type, members, spectators } : null;
     case "lobby":

@@ -92,6 +92,7 @@ export class GuestMatch {
       ...view,
       remaining,
       fighters: view.fighters.map(fighter => {
+        if (!fighter.position) return fighter;
         const origin = this.drawn.fighters.find(previous => previous.id === fighter.id)?.position ?? fighter.position;
         const isLocal = fighter.id === this.playerId && fighter.alive;
         const from = isLocal ? movePosition(origin, input.move, seconds) : origin;

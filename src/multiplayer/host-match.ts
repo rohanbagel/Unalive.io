@@ -26,9 +26,9 @@ export class HostMatch {
     step: (input, _seconds, now) => { this.localInput = { input, at: now }; },
   };
 
-  constructor(readonly id: number, roster: readonly MatchPlayer[], now: number) {
-    this.match = createRosterMatch(roster, aimWindowSeconds);
-    this.view = publicMatchView(this.match);
+  constructor(readonly id: number, roster: readonly MatchPlayer[], now: number, hidePositions = false) {
+    this.match = createRosterMatch(roster, { lockSeconds: aimWindowSeconds, hidePositions });
+    this.view = publicMatchView(this.match, hostId);
     this.lastTick = now;
   }
 
@@ -54,7 +54,7 @@ export class HostMatch {
       this.submitted.clear();
       this.localInput = { input: { move: zero, aim: null }, at: -Infinity };
     }
-    this.view = publicMatchView(this.match);
+    this.view = publicMatchView(this.match, hostId);
     return this.match.phase !== phase || this.match.round !== round;
   }
 
@@ -80,9 +80,13 @@ export class HostMatch {
       this.match.fighters.some(fighter => fighter.id === id && fighter.alive);
   }
 
+  viewFor(viewerId: number | null) {
+    return this.view.positionsHidden ? publicMatchView(this.match, viewerId) : this.view;
+  }
+
   forfeit(id: number) {
     this.moving.delete(id);
     forfeitMatch(this.match, id);
-    this.view = publicMatchView(this.match);
+    this.view = publicMatchView(this.match, hostId);
   }
 }

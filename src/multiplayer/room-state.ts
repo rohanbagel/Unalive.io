@@ -6,6 +6,7 @@ export type RoomState = {
   status: "connecting" | "lobby" | "closed" | "failed";
   code: string;
   mode: RoomMode;
+  hidePositions: boolean;
   playerId: number | null;
   members: Member[];
   spectators: number;
@@ -15,7 +16,7 @@ export type RoomState = {
 };
 
 export type RoomRequest =
-  | { role: "host"; name: string; mode: RoomMode; allowSpectators: boolean }
+  | { role: "host"; name: string; mode: RoomMode; allowSpectators: boolean; hidePositions: boolean }
   | { role: "guest"; name: string; code: string };
 
 export class RoomStore {
@@ -28,6 +29,7 @@ export class RoomStore {
       role, status: "connecting", members: [], spectators: 0, match: null, waitingForHost: false, error: "",
       code: role === "host" ? "" : request.code,
       mode: role === "host" ? request.mode : "duel",
+      hidePositions: role === "host" && request.hidePositions,
       playerId: role === "host" ? 0 : null,
     };
   }

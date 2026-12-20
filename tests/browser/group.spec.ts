@@ -26,6 +26,7 @@ test("an eight-human group shares the same roster and round start", async ({ roo
     const slot = fighters.findIndex(fighter => fighter.name === name);
     expect(slot).toBeGreaterThanOrEqual(0);
     const target = fighters[(slot + 1) % fighters.length].position;
+    if (!target) throw new Error("A visible room must show all starting positions.");
     const box = await page.locator("canvas").boundingBox();
     if (!box) throw new Error("Arena is missing.");
     await page.mouse.move(box.x + box.width * target.x / court.width, box.y + box.height * target.y / court.height);

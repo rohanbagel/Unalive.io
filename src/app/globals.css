@@ -50,7 +50,7 @@ h2 { font-size: 1.35rem; }
 }
 
 .menu-column { display: grid; align-content: start; gap: 24px; width: min(100%, 440px); }
-.home-header p, .practice header p { margin-top: 8px; }
+.home-header p, .practice header p, .room-menu header p { margin-top: 8px; }
 .wordmark { font-size: clamp(3rem, 12vw, 4.5rem); line-height: .92; }
 
 .cover-court {

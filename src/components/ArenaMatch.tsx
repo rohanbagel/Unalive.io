@@ -27,8 +27,8 @@ function readHud(match: MatchView, playerId: number | null) {
   };
 }
 
-export function PracticeMatch({ name, botCount, ...actions }: Omit<Props, "session"> & { name: string; botCount: BotCount }) {
-  const [session] = useState(() => practiceSession(name, botCount));
+export function PracticeMatch({ name, botCount, hidePositions, ...actions }: Omit<Props, "session"> & { name: string; botCount: BotCount; hidePositions: boolean }) {
+  const [session] = useState(() => practiceSession(name, botCount, hidePositions));
   return <ArenaMatch session={session} {...actions} />;
 }
 
@@ -171,7 +171,8 @@ export function ArenaMatch({ session, onLeave, onRematch }: Props) {
   const showSpectating = observer || (!hud.localAlive && hud.phase !== "reveal" && (!match.volley || match.volley.outcome.kind === "continue"));
   const status = hud.phase === "aiming" ? "Aim now" : hud.phase === "locked" ? "Locked" : hud.phase === "reveal" ? "Volley" : "Round over";
   const canPlay = hud.localAlive && hud.phase === "aiming" && !confirmLeave;
-  const courtLabel = hud.phase === "reveal" ? "Arena. All firing lines are visible." : "Arena with visible player positions";
+  const courtLabel = hud.phase === "reveal" ? "Arena. All firing lines are visible." :
+    match.positionsHidden ? "Arena. Opponent positions are hidden." : "Arena with visible player positions";
 
   return (
     <main id="main" className="match-screen" aria-labelledby="match-title">

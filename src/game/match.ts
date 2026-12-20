@@ -19,14 +19,16 @@ export type Match = {
   bots: Bot[];
   volley: Volley | null;
   lockSeconds: number;
+  hidePositions: boolean;
+  roundRevealed: boolean;
 };
 
-export function createMatch(name: string, botCount: BotCount): Match {
+export function createMatch(name: string, botCount: BotCount, hidePositions = false): Match {
   const players = [name, ...botNames.slice(0, botCount)].map((name, id) => ({ id, name, bot: id !== localPlayerId }));
-  return createRosterMatch(players);
+  return createRosterMatch(players, { hidePositions });
 }
 
-export function createRosterMatch(players: readonly MatchPlayer[], lockSeconds = roundDuration.locked): Match {
+export function createRosterMatch(players: readonly MatchPlayer[], { lockSeconds = roundDuration.locked, hidePositions = false } = {}): Match {
   const fighters = players.map(({ name, id }, slot) => {
     const angle = Math.PI / 2 + slot / players.length * 2 * Math.PI;
     return {
@@ -34,8 +36,23 @@ export function createRosterMatch(players: readonly MatchPlayer[], lockSeconds =
       position: { x: court.width / 2 + Math.cos(angle) * 192, y: court.height / 2 + Math.sin(angle) * 255 },
     };
   });
+  if (hidePositions) placeHiddenFighters(fighters, Math.random);
   const bots = players.filter(player => player.bot).map(({ id }) => ({ id, direction: zero, aim: null, nextDecision: 0 }));
-  return { phase: "aiming", round: 1, elapsed: 0, fighters, bots, volley: null, lockSeconds };
+  return { phase: "aiming", round: 1, elapsed: 0, fighters, bots, volley: null, lockSeconds, hidePositions, roundRevealed: false };
+}
+
+function placeHiddenFighters(fighters: Fighter[], random: () => number) {
+  const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const width = court.width / 3;
+  const height = court.height / 3;
+  for (const fighter of fighters) {
+    if (!fighter.alive) continue;
+    const cell = cells.splice(Math.floor(random() * cells.length), 1)[0];
+    fighter.position = {
+      x: (cell % 3 + 0.25 + random() * 0.5) * width,
+      y: (Math.floor(cell / 3) + 0.25 + random() * 0.5) * height,
+    };
+  }
 }
 
 export function movePosition(position: Vector, direction: Vector, seconds: number) {
@@ -57,13 +74,13 @@ function updateFighters(match: Match, inputs: ReadonlyMap<number, MatchInput>, s
   for (const bot of match.bots) {
     const fighter = match.fighters.find(player => player.id === bot.id);
     if (!fighter?.alive) continue;
-    decideBot(bot, fighter, match.fighters, match.elapsed, random);
+    decideBot(bot, fighter, match.hidePositions ? null : match.fighters, match.elapsed, random);
     fighter.position = movePosition(fighter.position, bot.direction, seconds);
     fighter.aim = bot.aim;
   }
 }
 
-function advancePhase(match: Match) {
+function advancePhase(match: Match, random: () => number) {
   switch (match.phase) {
     case "aiming":
       match.phase = "locked";
@@ -74,6 +91,7 @@ function advancePhase(match: Match) {
         if (volley.eliminated.has(fighter.id)) fighter.alive = false;
       }
       match.volley = volley;
+      match.roundRevealed = true;
       match.phase = "reveal";
       break;
     }
@@ -88,6 +106,8 @@ function advancePhase(match: Match) {
       match.phase = "aiming";
       match.round++;
       match.volley = null;
+      match.roundRevealed = false;
+      if (match.hidePositions) placeHiddenFighters(match.fighters, random);
       for (const fighter of match.fighters) fighter.aim = null;
       for (const bot of match.bots) bot.nextDecision = 0;
       break;
@@ -112,7 +132,7 @@ export function advanceRosterMatch(match: Match, inputs: ReadonlyMap<number, Mat
     if (match.phase === "aiming") updateFighters(match, inputs, step, random);
     match.elapsed += step;
     seconds -= step;
-    if (remaining - step < 1e-9) advancePhase(match);
+    if (remaining - step < 1e-9) advancePhase(match, random);
   }
 }
 

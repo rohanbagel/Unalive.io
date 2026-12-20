@@ -27,6 +27,8 @@ export default function Home() {
   const [matchNumber, setMatchNumber] = useState(0);
   const [mode, setMode] = useState<RoomMode>("duel");
   const [allowSpectators, setAllowSpectators] = useState(false);
+  const [hideRoomPositions, setHideRoomPositions] = useState(false);
+  const [hidePracticePositions, setHidePracticePositions] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState(false);
   const [roomRequest, setRoomRequest] = useState<RoomRequest | null>(null);
@@ -72,7 +74,7 @@ export default function Home() {
   function openRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (scene === "create") {
-      setRoomRequest({ role: "host", name: displayName, mode, allowSpectators });
+      setRoomRequest({ role: "host", name: displayName, mode, allowSpectators, hidePositions: hideRoomPositions });
     } else {
       const parsed = readRoomCode(code);
       if (!parsed) {
@@ -89,7 +91,8 @@ export default function Home() {
   }
 
   if (scene === "match") {
-    return <PracticeMatch key={matchNumber} name={displayName} botCount={botCount} onLeave={() => goTo("practice")} onRematch={() => setMatchNumber(number => number + 1)} />;
+    return <PracticeMatch key={matchNumber} name={displayName} botCount={botCount} hidePositions={hidePracticePositions}
+      onLeave={() => goTo("practice")} onRematch={() => setMatchNumber(number => number + 1)} />;
   }
   if (scene === "online" && roomRequest) return <OnlineRoom request={roomRequest} onBack={() => goTo(roomRequest.role === "host" ? "create" : "join")} />;
 
@@ -156,11 +159,16 @@ export default function Home() {
                 {codeError && <p id="code-error" role="alert" className="room-error">Enter the eight-character room code or paste an invite link.</p>}
               </div>
             )}
-            {scene === "create" && mode === "group" && (
-              <label className="room-option">
-                <input type="checkbox" checked={allowSpectators} onChange={event => setAllowSpectators(event.target.checked)} />
-                <span>Allow spectators during a match</span>
-              </label>
+            {scene === "create" && (
+              <div>
+                <PositionOption checked={hideRoomPositions} onChange={setHideRoomPositions} />
+                {mode === "group" && (
+                  <label className="room-option">
+                    <input type="checkbox" checked={allowSpectators} onChange={event => setAllowSpectators(event.target.checked)} />
+                    <span>Allow spectators during a match</span>
+                  </label>
+                )}
+              </div>
             )}
             <button className="button button-primary" type="submit">{scene === "create" ? "Create room" : "Join room"}</button>
           </form>
@@ -182,6 +190,8 @@ export default function Home() {
             </div>
           </fieldset>
 
+          <PositionOption checked={hidePracticePositions} onChange={setHidePracticePositions} />
+
           <section className="roster" aria-labelledby="roster-title">
             <h2 id="roster-title">In the arena</h2>
             <ol>
@@ -199,5 +209,14 @@ export default function Home() {
         </div>
       )}
     </main>
+  );
+}
+
+function PositionOption({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="room-option">
+      <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />
+      <span>Hide opponent positions until the volley</span>
+    </label>
   );
 }

@@ -48,7 +48,7 @@ export class GuestRoom extends RoomStore {
 
       this.lastSeen = performance.now();
       this.link = bindLink(connectToRoom(peer, code), {
-        opened: () => { this.link?.send({ type: "hello", version: protocolVersion, name }); },
+        opened: () => { this.link?.send({ type: "hello", version: protocolVersion, name, supportsHiddenPositions: true }); },
         data: raw => this.receive(raw),
         closed: () => this.disconnected(),
       });
@@ -68,7 +68,7 @@ export class GuestRoom extends RoomStore {
     switch (message.type) {
       case "welcome":
         if (state.status === "connecting") {
-          this.update({ playerId: message.playerId, mode: message.mode, status: "lobby" });
+          this.update({ playerId: message.playerId, mode: message.mode, status: "lobby", hidePositions: message.hidePositions === true });
           this.poll();
         }
         break;
@@ -97,8 +97,11 @@ export class GuestRoom extends RoomStore {
   }
 
   private receiveFrame(frame: Extract<HostMessage, { type: "frame" }>, id: number | null, now: number) {
+    const { phase, positionsHidden, fighters } = frame.view;
+    if (this.snapshot().hidePositions && (phase === "aiming" || phase === "locked") && !positionsHidden) return;
+    if (positionsHidden && fighters.some(fighter => fighter.id !== id && fighter.position !== null)) return;
     if (frame.matchId > this.lastMatch) {
-      if (id !== null && !frame.view.fighters.some(fighter => fighter.id === id)) return;
+      if (id !== null && !fighters.some(fighter => fighter.id === id)) return;
       this.lastMatch = frame.matchId;
       this.running = new GuestMatch(id, frame, now, this.clock, (message, expendable) => this.link?.send(message, expendable) ?? false);
       this.update({ match: { id: frame.matchId, session: this.running.session }, waitingForHost: false });

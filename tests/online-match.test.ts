@@ -19,7 +19,7 @@ test("host uses fresh sequenced guest intent and stops applying it when it expir
   assert.equal(host.takeMovement(1, { ...right, round: 2 }, 1), false);
   host.advance(90);
   const moved = host.session.view().fighters[1].position;
-  assert.ok(moved.x > start.x);
+  assert.ok(moved && start && moved.x > start.x);
   host.advance(350);
   assert.deepEqual(host.session.view().fighters[1].position, moved);
 });

@@ -94,7 +94,8 @@ export class HostRoom extends RoomStore {
 
     if (guest.id === undefined) {
       if (message.type !== "hello") return;
-      if (message.version !== protocolVersion) return this.reject(guest, "version");
+      const { hidePositions } = this.snapshot();
+      if (message.version !== protocolVersion || (hidePositions && !message.supportsHiddenPositions)) return this.reject(guest, "version");
       let id: number | null = null;
       if (this.running) {
         if (!this.allowSpectators) return this.reject(guest, "playing");
@@ -104,7 +105,7 @@ export class HostRoom extends RoomStore {
         if (id === null) return this.reject(guest, "full");
       }
       guest.id = id;
-      guest.link.send({ type: "welcome", mode: this.roster.mode, playerId: id });
+      guest.link.send({ type: "welcome", mode: this.roster.mode, playerId: id, ...(hidePositions && { hidePositions: true }) });
       this.publishRoster();
       if (id === null && this.running) this.sendFrameTo(guest, now);
       return;
@@ -157,22 +158,21 @@ export class HostRoom extends RoomStore {
     return [...this.guests].filter(guest => guest.id === null).length;
   }
 
-  private frame(now: number): Extract<HostMessage, { type: "frame" }> | undefined {
-    const match = this.running;
-    if (!match) return undefined;
-    return { type: "frame", matchId: match.id, sequence: ++this.frameNumber, sentAt: now, view: match.session.view() };
+  private frame(match: HostMatch, viewerId: number | null, sequence: number, now: number): Extract<HostMessage, { type: "frame" }> {
+    return { type: "frame", matchId: match.id, sequence, sentAt: now, view: match.viewFor(viewerId) };
   }
 
   private sendFrameTo(guest: Guest, now: number) {
-    const frame = this.frame(now);
-    if (frame) guest.link.send(frame);
+    if (this.running && guest.id !== undefined) guest.link.send(this.frame(this.running, guest.id, ++this.frameNumber, now));
   }
 
   private publishFrame(now: number, expendable: boolean) {
-    const frame = this.frame(now);
-    if (!frame) return;
+    const match = this.running;
+    if (!match) return;
     this.lastFrame = now;
-    this.broadcast(frame, expendable);
+    const sequence = ++this.frameNumber;
+    const deliveries = [...this.guests].flatMap(({ link, id }) => id === undefined ? [] : [{ link, frame: this.frame(match, id, sequence, now) }]);
+    for (const { link, frame } of deliveries) link.send(frame, expendable);
   }
 
   private tick() {
@@ -201,7 +201,7 @@ export class HostRoom extends RoomStore {
   start() {
     if (this.disposed || this.running || !this.roster.canStart()) return;
     const now = performance.now();
-    const match = new HostMatch(++this.matchNumber, this.roster.members(), now);
+    const match = new HostMatch(++this.matchNumber, this.roster.members(), now, this.snapshot().hidePositions);
     this.running = match;
     this.frameNumber = 0;
     this.publishFrame(now, false);
